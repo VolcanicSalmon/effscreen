@@ -1,0 +1,745 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+This is an [R Markdown](http://rmarkdown.rstudio.com) Notebook. When you execute code within the notebook, the results appear beneath the code. 
+
+Try executing this chunk by clicking the *Run* button within the chunk or by placing your cursor inside it and pressing *Cmd+Shift+Enter*. 
+
+```{r}
+library(ggh4x)
+df=read.csv("~/Documents/res.csv")
+df %>%
+  select(protid, ncons, meandist, burysasa) %>%
+  pivot_longer(cols = c(ncons, meandist, burysasa), names_to = "metric", values_to = "value") %>%
+  arrange(protid, match(metric, c("meandist", "ncons", "burysasa")))  
+
+df <- df %>%
+  arrange(meandist) %>%
+  mutate(protid = factor(protid, levels = protid))
+
+df_long <- df %>%
+  pivot_longer(cols = c(ncons, meandist, burysasa), names_to = "metric", values_to = "value")%>%
+  mutate(metric = factor(metric, levels = c("meandist", "ncons", "burysasa")))
+mean_values=df_long%>%group_by(metric)%>%summarize(mean_value=mean(values))
+plt3=ggplot(df_long, aes(x = protid, y = value, fill = metric)) +
+  geom_col() +
+  
+  facet_wrap(~ metric, scales = "free_y", ncol = 1) +
+  scale_fill_manual(values = c("ncons" = "slateblue", "meandist" = "salmon", "burysasa" = "skyblue")) +
+  labs(title = "Comparison of Number of Contacts, Mean Distance, and Buried SASA",
+       x = "Protein ID (Ordered by Mean Distance)",
+       y = "Value") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        strip.text = element_text(size = 10, face = "bold"))
+ggsave('~/Documents/danxia_3plots.pdf',plt3,width=10,height=15,dpi=300)
+```
+
+```{r}
+nconplot=ggplot(sasa,aes(x = reorder(protid, -ncons), y = ncons, fill = ncons)) +
+  geom_col() +
+  
+  labs(title = "Number of Contacts", x = "Protein ID", y = "Contacts") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+df <- df %>%
+  arrange(meandist) %>%
+  mutate(protid = factor(protid, levels = protid))
+
+df_long <- df %>%
+  pivot_longer(cols = c(ncons, meandist, burysasa), names_to = "metric", values_to = "value") %>%
+  mutate(metric = factor(metric, levels = c("meandist", "ncons", "burysasa")))
+
+mean_values <- df_long %>%
+  group_by(metric) %>%
+  summarize(mean_value = mean(value))
+
+plt3 <- ggplot(df_long, aes(x = protid, y = value, fill = metric)) +
+  geom_col() +
+  geom_text(aes(label = ifelse(metric == "meandist", round(value, 2), round(value, 1)),
+              vjust = -0.5, size = 3)) +
+  scale_fill_manual(values = c("ncons" = "slateblue", "meandist" = "salmon", "burysasa" = "skyblue")) +
+  scale_color_manual(values = c("ncons" = "slateblue", "meandist" = "salmon", "burysasa" = "skyblue")) +
+  labs(title = "Comparison of Number of Contacts, Mean Distance, and Buried SASA",
+       x = "Protein ID (Ordered by Mean Distance)",
+       y = "Value") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1),
+        strip.text = element_text(size = 10, face = "bold"))
+
+# Add this part to include horizontal lines for mean values
+for (metric_level in levels(df_long$metric)) {
+  mean_value <- mean_values$mean_value[mean_values$metric == metric_level]
+  plt3 <- plt3 +
+    geom_hline(data = filter(df_long, metric == metric_level),
+               aes(yintercept = mean_value), linetype = "dashed", color = "black", linewidth = 0.7) +
+    annotate("text", x = Inf, y = mean_value,
+             label = paste0("Mean: ", round(mean_value, 2)),
+             hjust = 1.05, vjust = 0, size = 3.5, color = "black")
+}
+
+plt3 <- plt3 + facet_wrap(~ metric, scales = "free_y", ncol = 1)
+
+ggsave('~/Documents/danxia_3plots.pdf', plt3, width = 10, height = 15, dpi = 300)
+```
+
+
+```{r}
+library(gridExtra)
+scoreplts=grid.arrange(nconplot,meandistplot,sasaplot,ncol=1,nrow=3)
+ggsave('scores_abagenes.pdf',plot=scoreplts,width=10,height=16)
+```
+```{r}
+dock8xuo=read.csv("/Volumes/Scratch/vef25hok/XANO/xat3_tair/dock8xuo/dock8xuoscoresall.csv")
+ggplot(dock8xuo, aes(x = combo, y = I_sc, color = combo))  +
+  geom_boxplot(alpha = 0.6, outlier.shape = NA) +   # hide outliers so points are cleaner
+  stat_summary(
+    fun = mean,
+    geom = "point",
+    size = 2,
+    
+  ) +
+  geom_jitter(width = 0.2, alpha = 0.3, size = 1) + # optional: show individual points
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 60, hjust = 1, size = 8),
+    legend.position = "none"
+  ) +
+  labs(
+    title = "I_sc Distribution per Complex",
+    x = "Complex (combo)",
+    y = "Interface Score (I_sc)"
+  )
+```
+
+```{r}
+ggplot(dock8xuo, aes(x = combo, y = interchain_contact, color = combo)) +
+  geom_boxplot(alpha = 0.6, outlier.shape = NA) +
+  stat_summary(
+    fun = mean,
+    geom = "point",
+    size = 2
+  ) +
+  geom_jitter(width = 0.2, alpha = 0.3, size = 1) +   # optional: individual points
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 60, hjust = 1, size = 8),
+    legend.position = "none"
+  ) +
+  labs(
+    title = "Interchain Contact Distribution per Complex",
+    x = "Complex (combo)",
+    y = "Interchain Contact (# of contacts)"
+  )
+
+```
+```{r}
+scfiles=Sys.glob("/Volumes/Scratch/vef25hok/XANO/xat3_tair/*/*scoresall.csv")
+allscores=scfiles%>%lapply(read.csv)%>%bind_rows(.id='source_file')
+allscores$source_file <- scfiles[as.integer(allscores$source_file)]
+allscores$combo <- sub("^pdb_", "", allscores$combo)
+```
+
+```{r}
+rt3sc=Sys.glob('/Volumes/Scratch/vef25hok/Rals_AHR/round3/rt3*/sc*csv')
+rt3scores=rt3sc%>%lapply(read.csv)%>%bind_rows(.id='source_file')
+rt3scores$source_file <- rt3sc[as.integer(rt3scores$source_file)]
+rt3scores$combo <- sub("^pdb_", "", rt3scores$combo)
+rt3scores
+```
+```{r}
+rt3scores2 <- rt3scores %>%
+  # combo = "8xuo_5_WP_011259596.1"
+  separate(
+    combo,
+    into = c("Tair", "middle", "Rs"),
+    sep = "_",
+    extra = "merge",   # keep the full WP_... in Xan
+    remove = FALSE
+  )
+rt3isc_pairs <- rt3scores2 %>%
+  filter(!is.na(I_sc)) %>%
+  group_by(Tair, Rs) %>%
+  summarise(
+    best_I_sc = min(I_sc),
+    .groups = "drop"
+  )
+rt3isc_mat <- rt3isc_pairs %>%
+  tidyr::pivot_wider(
+    names_from = Rs,
+    values_from = best_I_sc
+  )
+
+# rownames = Tair
+rt3isc_mat_mat <- as.matrix(rt3isc_mat[,-1])
+rownames(rt3isc_mat_mat) <- rt3isc_mat$Tair
+rt3isc_mat_mat[1:4,]
+```
+
+```{r}
+attr(rt3isc_mat_mat, "name") <- NULL
+pheatmap(
+ rt3isc_mat_mat,
+  cluster_rows = TRUE,
+  cluster_cols = TRUE,
+  main = "I_sc per Tair–Rs pair",
+  fontsize_row = 8,
+  fontsize_col = 8
+)
+```
+```{r}
+xccatcc=read.csv('/Volumes/Scratch/vef25hok/Rals_AHR/analysis/round4/xcc1_AF/collected.csv')
+xccatcc$strain='ATCC33913'
+xccatcc$source_file <- xccatcc[as.integer(xccatcc$source_file)]
+xccatcc$combo <- sub("^pdb_", "", xccatcc$combo)
+library(ggplot2)
+ggplot(xccatcc, aes(
+  x = gsub('_7xdd_prepacked_0001..sc', '', combo),
+  y = I_sc
+)) +
+  geom_boxplot(
+    aes(group = gsub('_7xdd_prepacked_0001..sc', '', combo)),
+    fill = "lightgray",
+    alpha = 0.5,coef=Inf
+  ) +
+  stat_summary(
+    fun = mean,  # Plot median instead of mean
+    geom = "point",
+    shape = 18,
+    size = 3,
+    color = "black"
+  ) +
+  geom_jitter(
+    aes(color = I_sc),
+    width = 0.2,
+    alpha = 0.3,
+    size = 2
+  ) +
+  scale_color_gradient(
+    low = "blue",
+    high = "red",
+    name = "I_sc Value"
+  ) +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 60, hjust = 1, size = 8),
+    legend.position = "right"
+  ) +
+  labs(
+    title = "I_sc Distribution per Complex Tair 7xdd + XCC effectors",
+    x = "Complex (combo)",
+    y = "Interface Score (I_sc)",
+    color = "I_sc Value"
+  )
+ggsave('~/Documents/xcc3112.pdf',width=10,height=8)
+```
+```{r}
+b100s=read.csv('/Volumes/Scratch/vef25hok/Rals_AHR/analysis/round4/B100_AF/collected.csv')
+b100s$strain='b100'
+b100s$source_file <- b100s[as.integer(b100s$source_file)]
+b100s$combo <- sub("^pdb_", "", b100s$combo)
+ggplot(b100s, aes(
+  x = gsub('_7xdd_prepacked_0001..sc', '', combo),
+  y = I_sc
+)) +
+  geom_boxplot(
+    aes(group = gsub('_7xdd_prepacked_0001..sc', '', combo)),
+    fill = "lightgray",
+    alpha = 0.5,coef=Inf
+  ) +
+  stat_summary(
+    fun = mean,  # Plot median instead of mean
+    geom = "point",
+    shape = 18,
+    size = 3,
+    color = "black"
+  ) +
+  geom_jitter(
+    aes(color = I_sc),
+    width = 0.2,
+    alpha = 0.3,
+    size = 2
+  ) +
+  scale_color_gradient(
+    low = "blue",
+    high = "red",
+    name = "I_sc Value"
+  ) +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 60, hjust = 1, size = 8),
+    legend.position = "right"
+  ) +
+  labs(
+    title = "I_sc Distribution per Complex Tair 7xdd + XCC B100 effectors",
+    x = "Complex (combo)",
+    y = "Interface Score (I_sc)",
+    color = "I_sc Value"
+  )
+```
+```{r}
+xcc8004s=read.csv('/Volumes/Scratch/vef25hok/Rals_AHR/analysis/round4/xcc8004_AF/collected.csv')
+xcc8004s$strain='xcc8004'
+xcc8004s$source_file <- xcc8004s[as.integer(xcc8004s$source_file)]
+xcc8004s$combo <- sub("^pdb_", "", xcc8004s$combo)
+ggplot(xcc8004s, aes(
+  x = gsub('_7xdd_prepacked_0001..sc', '', combo),
+  y = I_sc
+)) +
+  geom_boxplot(
+    aes(group = gsub('_7xdd_prepacked_0001..sc', '', combo)),
+    fill = "lightgray",
+    alpha = 0.5,coef=Inf
+  ) +
+  stat_summary(
+    fun = mean,  # Plot median instead of mean
+    geom = "point",
+    shape = 18,
+    size = 3,
+    color = "black"
+  ) +
+  geom_jitter(
+    aes(color = I_sc),
+    width = 0.2,
+    alpha = 0.3,
+    size = 2
+  ) +
+  scale_color_gradient(
+    low = "blue",
+    high = "red",
+    name = "I_sc Value"
+  ) +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 60, hjust = 1, size = 8),
+    legend.position = "right"
+  ) +
+  labs(
+    title = "I_sc Distribution per Complex Tair 7xdd + XCC 8004 effectors",
+    x = "Complex (combo)",
+    y = "Interface Score (I_sc)",
+    color = "I_sc Value"
+  )
+```
+
+```{r}
+ggplot(xccx3, aes(
+  x = paste(strain, gsub('_7xdd.*', '', combo), sep = "_"),
+  y = I_sc
+)) +
+  geom_boxplot(
+    aes(group = paste(strain, gsub('_7xdd.*', '', combo), sep = "_")),
+    fill = "lightgray",
+    alpha = 0.5,
+    coef = Inf
+  ) +
+  stat_summary(
+    fun = mean,  # Or `fun = median`
+    geom = "point",
+    shape = 18,
+    size = 3,
+    color = "black"
+  ) +
+  geom_jitter(
+    aes(color = I_sc),
+    width = 0.2,
+    alpha = 0.3,
+    size = 2
+  ) +
+  scale_color_gradient(
+    low = "blue",
+    high = "red",
+    name = "I_sc Value"
+  ) +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 90, hjust = 1, size = 8),
+    legend.position = "right"
+  ) +
+  labs(
+    title = "I_sc Distribution per Complex: Tair 7xdd + XCC T3SS",
+    x = "Complex (Strain_Combo)",
+    y = "Interface Score (I_sc)",
+    color = "I_sc Value"
+  )
+ggsave('~/Documents/xccx3_2001.pdf',width=20,height=8)
+
+```
+
+
+
+```{r}
+library(ggridges)
+xccsc$combo_clean <- gsub('_7xdd_prepacked_0001..sc', '', xccsc$combo)
+library(ggplot2)
+library(ggridges)
+
+# Clean the combo column
+xccsc$combo_clean <- gsub('_7xdd_prepacked_0001..sc', '', xccsc$combo)
+
+# Create the ridgeline plot
+
+library(ggplot2)
+library(ggridges)
+
+# Clean the combo column
+xccsc$combo_clean <- gsub('_7xdd_prepacked_0001..sc', '', xccsc$combo)
+
+# Calculate the mode (peak) of I_sc for each combo_clean
+library(dplyr)
+peaks <- xccsc %>%
+  group_by(combo_clean) %>%
+  summarise(peak = as.numeric(names(which.max(table(cut(I_sc, breaks = 20))))))
+
+# Create the ridgeline plot with vertical lines at peaks
+peaks <- xccsc %>%
+  group_by(combo_clean) %>%
+  summarise(
+    peak = as.numeric(names(which.max(table(cut(I_sc, breaks = 20)))))
+  )
+
+# Create the ridgeline plot with vertical lines at peaks
+ggplot(xccsc, aes(
+  x = I_sc,
+  y = reorder(combo_clean, I_sc, FUN = median)
+)) +
+  stat_density_ridges(
+    fill = "lightblue",
+    alpha = 0.7,
+    scale = 1,
+    rel_min_height = 0.01
+  ) +
+  geom_segment(
+    data = peaks,
+    aes(
+      x = peak,
+      xend = peak,
+      y = combo_clean,
+      yend = as.numeric(factor(combo_clean, levels = unique(combo_clean))) + 0.5
+    ),
+    color = "red",
+    linetype = "dashed",
+    linewidth = 0.5
+  ) +
+  theme_ridges() +
+  theme(
+    axis.text.y = element_text(size = 10),
+    legend.position = "none"
+  ) +
+  labs(
+    title = "Distribution of Interface Score (I_sc) per Complex\n(Tair 7xdd + XCC effectors)",
+    x = "Interface Score (I_sc)",
+    y = "Complex (combo)"
+  )
+ggsave(file='~/Documents/xcc_3012.pdf',width=8,height=10)
+```
+
+```{r}
+library(ggridges)
+
+# Clean the combo column
+b100s$combo_clean <- gsub('_7xdd_prepacked_0001..sc', '', b100s$combo)
+
+# Create the ridgeline plot
+
+
+# Clean the combo column
+
+# Calculate the mode (peak) of I_sc for each combo_clean
+library(dplyr)
+peaks <- b100s %>%
+  group_by(combo_clean) %>%
+  summarise(peak = as.numeric(names(which.max(table(cut(I_sc, breaks = 20))))))
+
+# Create the ridgeline plot with vertical lines at peaks
+peaks <- b100s %>%
+  group_by(combo_clean) %>%
+  summarise(
+    peak = as.numeric(names(which.max(table(cut(I_sc, breaks = 20)))))
+  )
+
+# Create the ridgeline plot with vertical lines at peaks
+ggplot(b100s, aes(
+  x = I_sc,
+  y = reorder(combo_clean, I_sc, FUN = median)
+)) +
+  stat_density_ridges(
+    fill = "lightpink",
+    alpha = 0.7,
+    scale = 1,
+    rel_min_height = 0.01
+  ) +
+  geom_segment(
+    data = peaks,
+    aes(
+      x = peak,
+      xend = peak,
+      y = combo_clean,
+      yend = as.numeric(factor(combo_clean, levels = unique(combo_clean))) + 0.5
+    ),
+    color = "red",
+    linetype = "dashed",
+    linewidth = 0.5
+  ) +
+  theme_ridges() +
+  theme(
+    axis.text.y = element_text(size = 10),
+    legend.position = "none"
+  ) +
+  labs(
+    title = "Distribution of Interface Score (I_sc) per Complex\n(Tair 7xdd + XCC B100 effectors)",
+    x = "Interface Score (I_sc)",
+    y = "Complex (combo)"
+  )
+ggsave(file='~/Documents/xccb100_0901.pdf',width=8,height=10)
+```
+
+
+
+```{r}
+xccanno=read.csv("~/Downloads/iprscan5-R20251208-075942-0536-93780081-p1m.tsv",sep='\t',header=F)
+xccanno
+```
+
+```{r}
+library(ggplot2)
+library(ggridges)
+library(dplyr)
+
+# Clean the combo column
+library(ggplot2)
+library(ggridges)
+library(dplyr)
+
+# Clean the combo column
+xccx3$combo_clean <- gsub('_7xdd', '', xccx3$combo)
+xccx3$combo_clean <- sub("^[^_]*_", "", xccx3$combo_clean)
+
+# Calculate the peak (mode) of I_sc for each combo_clean, handling NAs
+peaks <- xccx3 %>%
+  group_by(combo_clean) %>%
+  summarise(
+    peak = {
+      dens <- density(I_sc, na.rm = TRUE)
+      dens$x[which.max(dens$y)]
+    }
+  )
+
+# Create the ridgeline plot with colors by strain
+ggplot(xccx3, aes(
+  x = I_sc,
+  y = reorder(combo_clean, I_sc, FUN = median),
+  fill = strain
+)) +
+  stat_density_ridges(
+    alpha = 0.7,
+    scale = 1,
+    rel_min_height = 0.01
+  ) +
+  scale_fill_brewer(
+    palette = "Set1",
+    name = "strain"
+  ) +
+  theme_ridges() +
+  theme(
+    axis.text.y = element_text(size = 8, hjust = 1),
+    legend.position = "right"
+  ) +
+  labs(
+    title = "Distribution of Interface Score (I_sc) per Complex\n(Tair 7xdd + XCC effectors)",
+    x = "Interface Score (I_sc)",
+    y = "",
+    fill = "strain"
+  )
+ggsave('~/Documents/xcc/xccx3_ridge_2001.pdf',width=10,height=18)
+
+```
+
+```{r}
+write.csv(xccx3,'xccx3_2001.csv',quote=F)
+```
+
+```{r}
+cat(unique(xccx3$combo_clean), sep = "\n")
+```
+
+
+```{r}
+allscores2 <- allscores %>%
+  # combo = "8xuo_5_WP_011259596.1"
+  separate(
+    combo,
+    into = c("Tair", "middle", "Xan"),
+    sep = "_",
+    extra = "merge",   # keep the full WP_... in Xan
+    remove = FALSE
+  )
+isc_pairs <- allscores2 %>%
+  filter(!is.na(I_sc)) %>%
+  group_by(Tair, Xan) %>%
+  summarise(
+    best_I_sc = min(I_sc),
+    .groups = "drop"
+  )
+isc_mat <- isc_pairs %>%
+  tidyr::pivot_wider(
+    names_from = Xan,
+    values_from = best_I_sc
+  )
+
+# rownames = Tair
+isc_mat_mat <- as.matrix(isc_mat[,-1])
+rownames(isc_mat_mat) <- isc_mat$Tair
+isc_mat_mat[1:3,]
+
+```
+```{r}
+attr(isc_mat_mat, "name") <- NULL
+pheatmap(
+ isc_mat_mat,
+  cluster_rows = TRUE,
+  cluster_cols = TRUE,
+  main = "I_sc per Tair–Xan pair",
+  fontsize_row = 8,
+  fontsize_col = 8
+)
+```
+```{r}
+xanno=read.csv("/Users/vef25hok/Downloads/Galaxy2-[EffectiveT3 on data 1] (1).txt",sep=';')
+xanno
+```
+
+```{r}
+allscores3=allscores2%>%left_join(xanno[,c('Id','Description')],by=c('Xan'='Id'))%>%select(-source_file,-Irms,-Irms_leg,-Fnat,-CAPRI_rank,-dslf_fa13,-ref,-yhh_planarity,-description,-middle,-scorefile)
+allscores3[1:3,]
+write.csv(allscores3,"~/Library/CloudStorage/OneDrive-NorwichBioscienceInstitutes/Renzo_xan/xano_tair_isc.csv")
+```
+```{r}
+rs1=read.csv('~/Downloads/Galaxy5-[EffectiveT3 on data 4].txt',sep=';')
+rs2=read.csv('~/Downloads/Galaxy2-[EffectiveT3 on data 1] (1).txt',sep=';')
+rs3=rbind(rs1,rs2)
+rs3[1:3,]
+```
+```{r}
+rs4=ralt3[ralt3$gene %in%partners_per_bact_with_overlap[!partners_per_bact_with_overlap$n_with_overlap==0,]$bact_gene,]
+rs4$NR_hit.name=sub(".*>(WP_[^<]+\\.1)<.*", "\\1", rs4$NR_hit.name)
+rs4=rs4%>%select('NR_hit.name','NR_description')
+names(rs4)=c('Id','Description')
+rs5=rbind(rs3[,c('Id','Description')],rs4)
+rs5
+```
+
+
+
+```{r}
+rt3scores3=rt3scores2%>%left_join(rs5[,c('Id','Description')],by=c('Rs'='Id'))%>%select(-source_file,-Irms,-Irms_leg,-Fnat,-CAPRI_rank,-dslf_fa13,-ref,-yhh_planarity,-description,-middle,-scorefile)
+write.csv(rt3scores3,"~/Library/CloudStorage/OneDrive-NorwichBioscienceInstitutes/rs3_tair_isc.csv")
+```
+
+```{r}
+bestisc=allscores2 %>%
+  group_by(combo) %>%
+  slice_min(order_by = I_sc, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  select(description)
+write.table(bestisc,row.names=F,'/Volumes/Scratch/vef25hok/XANO/xat3_tair/best_isc.txt',quote=F)
+```
+
+```{r}
+b100s$clean_id <- sub("^[^_]*_", "", b100s$combo)  # Remove everything before the first underscore
+b100s$clean_id <- sub("_7xdd.*$", "", b100s$clean_id)
+cat(unique(b100s$clean_id),sep='\n')
+```
+
+
+```{r}
+xccsc$clean_id <- sub("^[^_]*_", "", xccsc$combo)  # Remove everything before the first underscore
+xccsc$clean_id <- sub("_7xdd.*$", "", xccsc$clean_id)  # Remove '_7xdd' and anything after it
+library(rentrez)
+get_locus_name <- function(id) {
+  tryCatch({
+    # Fetch record from NCBI Protein database
+    record <- entrez_fetch(db = "protein", id = id, rettype = "gb", retmode = "text")
+    # Extract locus name using regular expression
+    locus_name <- str_match(record, "LOCUS\\s+(\\S+)")[1, 2]
+    return(locus_name)
+  }, error = function(e) {
+    return(NA)  # Return NA if an error occurs
+  })
+}
+xccsc$locus_name <- sapply(xccsc$clean_id, get_locus_name)
+```
+```{r}
+atccgtf <- read.csv("~/Downloads/GCF_000007145.1_ASM714v1_genomic.gtf", sep='\t', comment.char='#',header=F)
+atccgtf[1:3, ]
+```
+```{r}
+fetch_protein_annotation <- function(protein_acc) {
+  tryCatch({
+    # Fetch the GenBank record for the protein accession
+    record <- entrez_fetch(db = "protein", id = protein_acc, rettype = "gb", retmode = "text")
+
+    # Extract locus tag, gene name, and product using regex
+    locus_tag <- ifelse(
+      length(grep("/locus_tag=\"([^\"]+)\"", record)) > 0,
+      sub('.*/locus_tag="([^"]+)".*', '\\1', record),
+      NA
+    )
+    gene_name <- ifelse(
+      length(grep("/gene=\"([^\"]+)\"", record)) > 0,
+      sub('.*/gene="([^"]+)".*', '\\1', record),
+      NA
+    )
+    product <- ifelse(
+      length(grep("/product=\"([^\"]+)\"", record)) > 0,
+      sub('.*/product="([^"]+)".*', '\\1', record),
+      NA
+    )
+
+    # Return a data frame with the results
+    data.frame(
+      protein_acc = protein_acc,
+      locus_tag = locus_tag,
+      gene_name = gene_name,
+      product = product,
+      stringsAsFactors = FALSE
+    )
+  }, error = function(e) {
+    # Return NA if the query fails
+    data.frame(
+      protein_acc = protein_acc,
+      locus_tag = NA,
+      gene_name = NA,
+      product = NA,
+      stringsAsFactors = FALSE
+    )
+  })
+}
+atcclist=lapply(unique(xccsc$clean_id),fetch_protein_annotation)
+```
+
+```{r}
+write.csv(extracted,'~/Documents/xcc_3112.csv',quote=F)
+```
+
+```{r}
+lowest_I_sc_rows <- xccx3%>%
+  group_by(combo) %>%
+  slice_min(I_sc, with_ties = FALSE) %>%
+  select(description, combo, I_sc)
+
+# Print the result
+cat(lowest_I_sc_rows$description,sep='\n')
+```
+
+```{r}
+ctrl=read.table('/Volumes/Scratch/vef25hok/Rals_AHR/analysis/round5/FP/dock7xdd/clean_isc.txt')
+median(ctrl$V1)
+mean(ctrl$V1)
+```
+
